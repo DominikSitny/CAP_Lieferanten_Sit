@@ -20,10 +20,11 @@
   "dependencies": {
     "@sap/hana-client": "^2.25.29"
   },
-  "cds": {
+   "cds": {
     "requires": {
       "db": {
-        "kind": "sqlite"
+        "kind": "sqlite",
+        "credentials": { "database": "db.sqlite" }
       }
     }
   }
