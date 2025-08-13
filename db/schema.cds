@@ -1,10 +1,11 @@
 using { temporal } from '@sap/cds/common';
 
 aspect Documents {
-  key ID          : UUID;
-      content     : LargeBinary;
-      contentType : String @Core.MediaType;
+  key ID : UUID;
+      content     : LargeBinary @Core.MediaType : contentType;
+      contentType : String; // z. B. 'application/pdf'
 }
+
 
 entity Lieferant {
   key ID : UUID;
@@ -17,4 +18,5 @@ entity Zertifikat : Documents, temporal {
   aussteller : String(100) not null;
   kommentar  : LargeString;
   lieferant  : Association to Lieferant;
+  virtual contentUrl : String; // nur für UI
 }

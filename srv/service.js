@@ -3,55 +3,90 @@ const cds = require('@sap/cds')
 module.exports = cds.service.impl(async function () {
   const { Zertifikat } = this.entities
 
-  // Download: GET /.../Zertifikate(ID)/content/$value
+  // ---- DOWNLOAD: GET .../Zertifikate(ID)/content/$value
   this.on('READ', 'Zertifikate/content', async (req) => {
     const { ID } = req.params[0]
-    const db = await cds.connect.to('db')
-    const rows = await db.run(
-      SELECT.one.from(Zertifikat).columns('content', 'contentType', 'name').where({ ID })
+    const row = await cds.run(
+      SELECT.one.from(Zertifikat).columns('content','contentType','name').where({ ID })
     )
-    if (!rows || !rows.content) return req.reject(404, 'Kein Inhalt gefunden')
-
-    // Stream response
-    const stream = Buffer.isBuffer(rows.content)
-      ? rows.content
-      : Buffer.from(rows.content)
-    req._.res.setHeader('Content-Type', rows.contentType || 'application/octet-stream')
-    // sinnvolle Download-Datei
-    const filename = (rows.name || 'datei') + (extFor(rows.contentType) || '')
+    if (!row || !row.content) return req.reject(404, 'Kein PDF hinterlegt')
+    const buf = Buffer.isBuffer(row.content) ? row.content : Buffer.from(row.content)
+    req._.res.setHeader('Content-Type', row.contentType || 'application/pdf')
+    const filename = (row.name || 'dokument') + ext(row.contentType)
     req._.res.setHeader('Content-Disposition', `inline; filename="${filename}"`)
-    req._.res.end(stream)
-    return req.respond() // verhindert doppelte Antwort
+    req._.res.end(buf)
+    return req.respond()
   })
 
-  // Upload: PUT /.../Zertifikate(ID)/content/$value
+  // ---- UPLOAD: PUT .../Zertifikate(ID)/content/$value
   this.on('PUT', 'Zertifikate/content', async (req) => {
     const { ID } = req.params[0]
+    const ct = (req._.req.headers['content-type'] || '').toLowerCase()
+    if (!ct.startsWith('application/pdf')) return req.reject(415, 'Nur application/pdf erlaubt')
+
+    // optional: Limitgröße (z.B. 20 MB)
+    const MAX = 20 * 1024 * 1024
+
     const chunks = []
+    let bytes = 0
     await new Promise((resolve, reject) => {
-      req._.req.on('data', (c) => chunks.push(c))
+      req._.req.on('data', (c) => {
+        bytes += c.length
+        if (bytes > MAX) {
+          reject(Object.assign(new Error('Datei zu groß'), { status: 413 }))
+          return
+        }
+        chunks.push(c)
+      })
       req._.req.on('end', resolve)
       req._.req.on('error', reject)
     })
-    const buffer = Buffer.concat(chunks)
-    const ct = req._.req.headers['content-type'] || 'application/octet-stream'
 
-    const db = await cds.connect.to('db')
-    const exists = await db.run(SELECT.one.from(Zertifikat).where({ ID }))
-    if (!exists) return req.reject(404, 'Zertifikat nicht gefunden')
+    const buf = Buffer.concat(chunks)
 
-    await db.run(
-      UPDATE(Zertifikat, { ID }).set({ content: buffer, contentType: ct })
-    )
+    // --- PDF-Prüfungen ---
+    // 1) Magic Header
+    if (buf.length < 5 || buf.slice(0,5).toString('ascii') !== '%PDF-') {
+      return req.reject(400, 'Ungültiges PDF: fehlender %PDF-Header')
+    }
+    // 2) EOF-Marker irgendwo in den letzten ~2 KB
+    const tail = buf.slice(Math.max(0, buf.length - 2048)).toString('ascii')
+    if (!tail.includes('%%EOF')) {
+      return req.reject(400, 'Ungültiges PDF: fehlender %%EOF-Marker')
+    }
+
+    // optional: Dateiname aus Query ?name=... oder Content-Disposition lesen
+    const qname = req._.req.query?.name
+    let upd = { content: buf, contentType: 'application/pdf' }
+    if (qname) upd.name = qname
+
+    const ok = await cds.run(UPDATE(Zertifikat, { ID }).set(upd))
+    if (!ok) return req.reject(404, 'Zertifikat nicht gefunden')
     return { ID }
   })
 
-  // Helfer für Dateiendung
-  function extFor(ct) {
+  function ext(ct) {
     if (!ct) return ''
     if (ct.includes('pdf')) return '.pdf'
     if (ct.includes('png')) return '.png'
     if (ct.includes('jpeg') || ct.includes('jpg')) return '.jpg'
     return ''
   }
+
+  // Optional: bei CREATE/UPDATE per JSON verhindern, dass etwas anderes als PDF kommt
+  this.before(['CREATE','UPDATE'], 'Zertifikate', (req) => {
+    if (req.data.content) {
+      // falls jemand JSON-Body mit content (Buffer/Base64) schickt, trotzdem prüfen
+      const buf = Buffer.isBuffer(req.data.content)
+        ? req.data.content
+        : Buffer.from(req.data.content) // CAP liefert hier meist Buffer schon
+      if (buf.slice(0,5).toString('ascii') !== '%PDF-') {
+        req.reject(400, 'Nur echte PDFs erlaubt (content beginnt nicht mit %PDF-)')
+      }
+      if (req.data.contentType && req.data.contentType.toLowerCase() !== 'application/pdf') {
+        req.reject(415, 'contentType muss application/pdf sein')
+      }
+      req.data.contentType = 'application/pdf'
+    }
+  })
 })
