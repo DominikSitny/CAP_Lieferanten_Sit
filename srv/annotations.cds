@@ -1,4 +1,4 @@
-using LieferantenService from './service';
+using LieferantenService from '../srv/service';  
 
 // ---- LIST REPORT: Lieferanten ----
 annotate LieferantenService.Lieferanten with @(
