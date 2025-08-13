@@ -6,7 +6,8 @@
     "watch": "cds watch",
     "start": "cds-serve",
     "deploy:h2": "cds deploy --to sqlite",
-    "deploy:hana": "cds deploy --to hana"
+    "deploy:hana": "cds deploy --to hana",
+    "watch-lieferanttozertifikat": "cds watch --open lieferanttozertifikat/webapp/index.html?sap-ui-xx-viewCache=false"
   },
   "keywords": [],
   "author": "",
@@ -26,5 +27,8 @@
         "kind": "sqlite"
       }
     }
-  }
+  },
+  "sapux": [
+    "app/lieferanttozertifikat"
+  ]
 }
