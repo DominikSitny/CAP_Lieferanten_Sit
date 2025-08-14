@@ -72,21 +72,48 @@ module.exports = cds.service.impl(async function () {
     if (ct.includes('jpeg') || ct.includes('jpg')) return '.jpg'
     return ''
   }
+ 
+  // Default-Werte zentral
+function ensureValidRange(data = {}) {
+  if (!data.validFrom) data.validFrom = new Date().toISOString();
+  if (!data.validTo)   data.validTo   = '9999-12-31T23:59:59.000Z';
+}
 
-  // Optional: bei CREATE/UPDATE per JSON verhindern, dass etwas anderes als PDF kommt
-  this.before(['CREATE','UPDATE'], 'Zertifikate', (req) => {
-    if (req.data.content) {
-      // falls jemand JSON-Body mit content (Buffer/Base64) schickt, trotzdem prüfen
-      const buf = Buffer.isBuffer(req.data.content)
-        ? req.data.content
-        : Buffer.from(req.data.content) // CAP liefert hier meist Buffer schon
-      if (buf.slice(0,5).toString('ascii') !== '%PDF-') {
-        req.reject(400, 'Nur echte PDFs erlaubt (content beginnt nicht mit %PDF-)')
-      }
-      if (req.data.contentType && req.data.contentType.toLowerCase() !== 'application/pdf') {
-        req.reject(415, 'contentType muss application/pdf sein')
-      }
-      req.data.contentType = 'application/pdf'
+// Draft-$new auf Zertifikate (wenn FE einen Draft-Placeholder anlegt)
+this.on('NEW', 'Zertifikate', req => {
+  ensureValidRange(req.data);
+  return req.data; // wichtig für Draft-Zeile
+});
+
+// Direktes CREATE auf /Zertifikate (falls mal genutzt)
+this.before('CREATE', 'Zertifikate', req => {
+  ensureValidRange(req.data);
+});
+
+// WICHTIG: Navigations-Create /Lieferanten(...)/zertifikate
+this.before('CREATE', 'Lieferanten.zertifikate', req => {
+  // Parent-FK sicher setzen
+  if (!req.data.lieferant_ID && req.params?.[0]?.ID) {
+    req.data.lieferant_ID = req.params[0].ID;
+  }
+  ensureValidRange(req.data);
+});
+
+// Optional: bei CREATE/UPDATE per JSON verhindern, dass etwas anderes als PDF kommt
+this.before(['CREATE','UPDATE'], 'Zertifikate', (req) => {
+  if (req.data.content) {
+    const buf = Buffer.isBuffer(req.data.content)
+      ? req.data.content
+      : Buffer.from(req.data.content);
+    if (buf.slice(0,5).toString('ascii') !== '%PDF-') {
+      req.reject(400, 'Nur echte PDFs erlaubt (content beginnt nicht mit %PDF-)');
     }
-  })
+    if (req.data.contentType && req.data.contentType.toLowerCase() !== 'application/pdf') {
+      req.reject(415, 'contentType muss application/pdf sein');
+    }
+    req.data.contentType = 'application/pdf';
+  }
+});
+
+
 })

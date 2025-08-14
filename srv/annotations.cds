@@ -1,4 +1,5 @@
 using LieferantenService from '../srv/service';  
+using { Zertifikat } from '../db/schema';
 
 // ---- LIST REPORT: Lieferanten ----
 annotate LieferantenService.Lieferanten with @(
@@ -67,3 +68,8 @@ annotate LieferantenService.Zertifikate with @(
     { $Type: 'UI.DataField', Value: kommentar,  Label: 'Kommentar' }
   ]
 );
+
+annotate Zertifikat with {
+  validFrom @cds.on.insert : $now;
+  validTo   @cds.on.insert : '9999-12-31T23:59:59Z';
+};
