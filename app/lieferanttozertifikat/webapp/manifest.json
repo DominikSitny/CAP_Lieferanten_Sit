@@ -60,7 +60,8 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "lieferanttozertifikat.i18n.i18n"
+          "bundleName": "lieferanttozertifikat.i18n.i18n",
+          "autoExpandSelect": true
         }
       },
       "": {

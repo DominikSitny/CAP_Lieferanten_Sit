@@ -12,7 +12,7 @@ annotate LieferantenService.Lieferanten with @(
   ],
   UI.Facets: [
     {
-      $Type : 'com.sap.vocabularies.UI.v1.ReferenceFacet',
+      $Type : 'UI.ReferenceFacet',
       Label : 'Zertifikate',
       Target: 'zertifikate/@UI.LineItem'
     }
@@ -21,9 +21,8 @@ annotate LieferantenService.Lieferanten with @(
 
 // ---- OBJECT PAGE: Tabelle Zertifikate ----
 annotate LieferantenService.Zertifikate with @UI.LineItem: [
-  { Value: ID,         Label: 'ID' },
-  { Value: name,       Label: 'Name' },
-  { Value: aussteller, Label: 'Aussteller' },
-  { Value: kommentar,  Label: 'Kommentar' }
+  { $Type: 'UI.DataField', Value: name },
+  { $Type: 'UI.DataField', Value: aussteller },
+  { $Type: 'UI.DataField', Value: kommentar }
 ]
 
