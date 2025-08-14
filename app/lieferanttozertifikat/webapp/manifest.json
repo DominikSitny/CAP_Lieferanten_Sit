@@ -119,9 +119,14 @@
               "controlConfiguration": {
                 "@com.sap.vocabularies.UI.v1.LineItem": {
                   "tableSettings": {
-                    "type": "ResponsiveTable",
-                    "creationMode": "NewPage" 
-                  }
+                    "createMode": "Inline",
+                    "inlineCreate": true,
+                    "enableFullScreen": false
+                  },
+                  "create": {
+                    "visible": true
+                  },
+                  "update": { "visible": true }
                 }
               }
             }
