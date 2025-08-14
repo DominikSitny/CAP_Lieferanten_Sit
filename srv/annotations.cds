@@ -8,9 +8,19 @@ annotate LieferantenService.Lieferanten with @(
     Title          : { Value: ID }
   },
   UI.LineItem: [
-    { Value: ID, Label: 'Lieferanten-ID' }
+    { Value: ID, Label: 'Lieferanten-ID' },
+    { Value: name, Label: 'Name des Lieferanten'}
   ],
+  UI.Identification: [
+    { $Type: 'UI.DataField', Value: name, Label: 'Name' }
+  ],
+  UI.FieldGroup#Main: {
+    Data: [
+      { $Type: 'UI.DataField', Value: name, Label: 'Name' }
+    ]
+  },
   UI.Facets: [
+     { $Type: 'UI.ReferenceFacet', Label: 'Stammdaten', Target: '@UI.FieldGroup#Main' },
     {
       $Type : 'UI.ReferenceFacet',
       Label : 'Zertifikate',
@@ -22,6 +32,7 @@ annotate LieferantenService.Lieferanten with @(
 // ---- OBJECT PAGE: Tabelle Zertifikate ----
 // ---------- Zertifikate (Header + LineItem hübsch formatiert)
 annotate LieferantenService.Zertifikate with @(
+
   UI.HeaderInfo: {
     TypeName: 'Zertifikat',
     TypeNamePlural: 'Zertifikate',

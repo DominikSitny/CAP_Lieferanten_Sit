@@ -6,9 +6,9 @@ aspect Documents {
       contentType : String; // z. B. 'application/pdf'
 }
 
-
 entity Lieferant {
   key ID : UUID;
+  name:String(100);
       zertifikate : Composition of many Zertifikat
         on zertifikate.lieferant = $self;
 }
