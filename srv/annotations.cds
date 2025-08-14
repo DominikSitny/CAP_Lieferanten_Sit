@@ -31,18 +31,17 @@ annotate LieferantenService.Zertifikate with @(
 
   // Spalten in der Kind-Tabelle auf der Lieferanten-OP
   UI.LineItem: [
-    { $Type: 'UI.DataField', Value: name,       Label: 'Zertifikat' },
-    { $Type: 'UI.DataField', Value: aussteller, Label: 'Aussteller' },
-    { $Type: 'UI.DataField', Value: contentType,Label: 'Typ' },
-    // "Öffnen/Download" als Link (öffnet contentUrl)
-    { $Type: 'UI.DataFieldWithUrl',
-      Label: 'Öffnen',
-      Value: contentUrl,            // URL
-      UrlContent: 'Download / Öffnen' // Link-Text in der Tabelle
-    },
-    // Kommentar als eigene Spalte (mehrzeilig wird in OP automatisch umgebrochen)
-    { $Type: 'UI.DataField', Value: kommentar,  Label: 'Kommentar' }
-  ],
+  { $Type: 'UI.DataField',       Value: name,       Label: 'Zertifikat' },
+  { $Type: 'UI.DataField',       Value: aussteller, Label: 'Aussteller' },
+  { $Type: 'UI.DataField',       Value: contentType,Label: 'Typ' },
+  { $Type: 'UI.DataFieldWithUrl',
+    Label: 'Öffnen',
+    Value: 'Download',   // Link-Text
+    Url:   'content/$value'  // << direkte Stream-URL, kein contentUrl nötig
+  },
+  { $Type: 'UI.DataField',       Value: kommentar,  Label: 'Kommentar' }
+],
+
 
   // Optional: Felder auf der Zertifikats-Detailseite oben anzeigen
   UI.Identification: [
