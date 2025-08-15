@@ -72,48 +72,132 @@ module.exports = cds.service.impl(async function () {
     if (ct.includes('jpeg') || ct.includes('jpg')) return '.jpg'
     return ''
   }
- 
+
   // Default-Werte zentral
-function ensureValidRange(data = {}) {
-  if (!data.validFrom) data.validFrom = new Date().toISOString();
-  if (!data.validTo)   data.validTo   = '9999-12-31T23:59:59.000Z';
-}
-
-// Draft-$new auf Zertifikate (wenn FE einen Draft-Placeholder anlegt)
-this.on('NEW', 'Zertifikate', req => {
-  ensureValidRange(req.data);
-  return req.data; // wichtig für Draft-Zeile
-});
-
-// Direktes CREATE auf /Zertifikate (falls mal genutzt)
-this.before('CREATE', 'Zertifikate', req => {
-  ensureValidRange(req.data);
-});
-
-// WICHTIG: Navigations-Create /Lieferanten(...)/zertifikate
-this.before('CREATE', 'Lieferanten.zertifikate', req => {
-  // Parent-FK sicher setzen
-  if (!req.data.lieferant_ID && req.params?.[0]?.ID) {
-    req.data.lieferant_ID = req.params[0].ID;
+  function ensureValidRange(data = {}) {
+    if (!data.validFrom) data.validFrom = new Date().toISOString();
+    if (!data.validTo)   data.validTo   = '9999-12-31T23:59:59.000Z';
   }
-  ensureValidRange(req.data);
-});
 
-// Optional: bei CREATE/UPDATE per JSON verhindern, dass etwas anderes als PDF kommt
-this.before(['CREATE','UPDATE'], 'Zertifikate', (req) => {
-  if (req.data.content) {
-    const buf = Buffer.isBuffer(req.data.content)
-      ? req.data.content
-      : Buffer.from(req.data.content);
-    if (buf.slice(0,5).toString('ascii') !== '%PDF-') {
-      req.reject(400, 'Nur echte PDFs erlaubt (content beginnt nicht mit %PDF-)');
+  // Validierung für Pflichtfelder
+  function validateRequiredFields(data, req) {
+    const errors = []
+    
+    if (!data.name || data.name.trim() === '') {
+      errors.push('Zertifikatsname ist erforderlich')
     }
-    if (req.data.contentType && req.data.contentType.toLowerCase() !== 'application/pdf') {
-      req.reject(415, 'contentType muss application/pdf sein');
+    
+    if (!data.aussteller || data.aussteller.trim() === '') {
+      errors.push('Aussteller ist erforderlich')
     }
-    req.data.contentType = 'application/pdf';
+    
+    if (errors.length > 0) {
+      req.reject(400, `Validierungsfehler: ${errors.join(', ')}`)
+      return false
+    }
+    return true
   }
-});
+
+  // Draft-$new auf Zertifikate (wenn FE einen Draft-Placeholder anlegt)
+  this.on('NEW', 'Zertifikate', req => {
+  const parent = req.params?.[0]
+  req.data = req.data || {}
+  if (parent?.ID && !req.data.lieferant) {
+    req.data.lieferant = { ID: parent.ID }
+  }
+  req.data.name = req.data.name || 'Neues Zertifikat'
+  req.data.aussteller = req.data.aussteller || 'TBD'
+  req.data.contentType = req.data.contentType || 'application/pdf'
+  ensureValidRange(req.data)
+  return req.data
+})
+
+
+
+  // Direktes CREATE auf /Zertifikate (falls mal genutzt)
+  // WICHTIG: Navigations-Create /Lieferanten(...)/zertifikate
+  this.before('CREATE', 'Lieferanten.zertifikate', req => {
+    const parent = req.params?.[0]
+    if (parent?.ID) {
+      // *** Entscheidend: Association setzen! ***
+      req.data.lieferant = { ID: parent.ID }
+      console.log("--------------------------------------" + parent?.ID)
+    }
+    if (!validateRequiredFields(req.data, req)) return
+    ensureValidRange(req.data)
+    if (!req.data.contentType) req.data.contentType = 'application/pdf'
+  })
+
+
+
+
+
+  // WICHTIG: Navigations-Create /Lieferanten(...)/zertifikate
+  this.before('CREATE','Zertifikate', req => {
+    // Falls Frontend (oder Import) Parent als ID mitgibt:
+    if (req.data.lieferant_ID && !req.data.lieferant) {
+      req.data.lieferant = { ID: req.data.lieferant_ID }
+    }
+    if (!validateRequiredFields(req.data, req)) return
+    ensureValidRange(req.data)
+    if (!req.data.contentType) req.data.contentType = 'application/pdf'
+  })
+
+
+  // Zusätzliche Validierung vor UPDATE
+  this.before('UPDATE', 'Zertifikate', req => {
+    console.log('Before UPDATE Zertifikate:', req.data)
+    
+    if (req.data.name !== undefined || req.data.aussteller !== undefined) {
+      if (!validateRequiredFields(req.data, req)) return
+    }
+  })
+
+  // Optional: bei CREATE/UPDATE per JSON verhindern, dass etwas anderes als PDF kommt
+  this.before(['CREATE','UPDATE'], 'Zertifikate', (req) => {
+    if (req.data.content) {
+      const buf = Buffer.isBuffer(req.data.content)
+        ? req.data.content
+        : Buffer.from(req.data.content);
+      if (buf.slice(0,5).toString('ascii') !== '%PDF-') {
+        req.reject(400, 'Nur echte PDFs erlaubt (content beginnt nicht mit %PDF-)');
+      }
+      if (req.data.contentType && req.data.contentType.toLowerCase() !== 'application/pdf') {
+        req.reject(415, 'contentType muss application/pdf sein');
+      }
+      req.data.contentType = 'application/pdf';
+    }
+  })
+
+  // Debug: Nach CREATE/UPDATE loggen
+  this.after('CREATE', 'Lieferanten.zertifikate', async (res, req) => {
+  const row = await cds.run(SELECT.one.from(Zertifikat).where({ ID: res.ID }))
+  console.log('After CREATE child (draft row):', row)
+})
+
+// Lauf NACH der Aktivierung eines Lieferanten-Drafts
+this.after('draftActivate', 'Lieferanten', async (res, req) => {
+  const rows = await cds.run(
+    SELECT.from(Zertifikat).columns('ID','IsActiveEntity','lieferant_ID','name','aussteller')
+  )
+  console.log('After ACTIVATE: active Zertifikate snapshot:', rows)
+})
+
+
+  this.after('UPDATE', 'Zertifikate', (result, req) => {
+    console.log('After UPDATE Zertifikate - Result:', result)
+  })
+
+  // Debug: READ Events loggen um zu sehen was abgefragt wird
+ this.after('READ','Zertifikate',(results,req)=>{
+  const where = req?.query?.SELECT?.where
+  console.log('READ Zertifikate',
+    {count: Array.isArray(results)?results.length:1, where })
+})
+
+this.after('READ','Lieferanten.zertifikate', (rows, req) => {
+  console.log('READ child rows (joined):', rows)
+})
 
 
 })
