@@ -1,34 +1,59 @@
 {
-  "name": "cap-lieferantenportal",
+  "name": "supplierportal",
   "version": "1.0.0",
-  "main": "index.js",
-  "scripts": {
-    "watch": "cds watch",
-    "start": "cds-serve",
-    "deploy:h2": "cds deploy --to sqlite",
-    "deploy:hana": "cds deploy --to hana",
-    "watch-lieferanttozertifikat": "cds watch --open lieferanttozertifikat/webapp/index.html?sap-ui-xx-viewCache=false"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
-  "devDependencies": {
-    "@cap-js/sqlite": "^2.0.2",
-    "@sap/cds": "^9.2.0",
-    "@sap/cds-dk": "^9.2.0"
-  },
+  "description": "Supplier Portal",
+  "repository": "<Add your repository here>",
+  "license": "UNLICENSED",
+  "private": true,
   "dependencies": {
-    "@sap/hana-client": "^2.25.29"
+    "@sap/cds": "^9",
+    "express": "^4",
+    "@sap/xssec": "^4",
+    "@cap-js/hana": "^2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@cap-js/cds-types": "^0.13.0",
+    "@cap-js/sqlite": "^2",
+    "@sap/cds-dk": ">=8",
+    "rimraf": "^5.0.5",
+    "mbt": "^1.2.29"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch",
+    "watch-supplierportal": "cds watch --open supplierportal/webapp/index.html?sap-ui-xx-viewCache=false",
+    "undeploy": "cf undeploy Supplier_Portal --delete-services --delete-service-keys --delete-service-brokers",
+    "build": "rimraf resources mta_archives && mbt build --mtar archive",
+    "deploy": "cf deploy mta_archives/archive.mtar --retries 1"
   },
   "cds": {
     "requires": {
-      "db": {
-        "kind": "sqlite"
+      "[production]": {
+        "auth": "xsuaa"
+      },
+      "[development]": {
+        "auth": {
+          "kind": "basic",
+          "users": {
+            "superAdmin": {
+              "password": "Itelli2024!",
+              "roles": [
+                "system-user",
+                "internal-user"
+              ],
+              "attr": {
+                "email": "Kyrylo@CreateABug.com"
+              }
+            }
+          }
+        }
       }
     }
   },
   "sapux": [
-    "app/lieferanttozertifikat"
+    "app/supplierportal"
   ]
 }

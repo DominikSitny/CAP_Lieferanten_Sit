@@ -1,2 +1,2 @@
 
-using from './lieferanttozertifikat/annotations';
+using from './supplierportal/annotations';

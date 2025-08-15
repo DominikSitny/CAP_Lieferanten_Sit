@@ -1,22 +1,19 @@
-using { temporal } from '@sap/cds/common';
+using {
+    temporal,
+    managed,
+    cuid,
+    // sap.common.CodeList
+} from '@sap/cds/common';
+namespace com.nttdata.demo;
 
-aspect Documents {
-  key ID : UUID;
-      content     : LargeBinary @Core.MediaType : contentType;
-      contentType : String; // z. B. 'application/pdf'
+entity Suppliers : cuid, managed {
+    name        : String;
+    certificate : Composition of many Certificates
+                         on certificate.supplier = $self;
 }
 
-entity Lieferant {
-  key ID : UUID;
-  name:String(100);
-      zertifikate : Composition of many Zertifikat
-        on zertifikate.lieferant = $self;
-}
-
-entity Zertifikat : Documents, temporal {
-  name       : String(100) not null;  
-  aussteller : String(100) not null;
-  kommentar  : LargeString;
-  lieferant  : Association to Lieferant;
-  virtual contentUrl : String; // nur für UI
+entity Certificates : cuid, managed {
+    name       : String(100);
+    comment  : LargeString;
+    supplier  : Association to Suppliers;
 }
